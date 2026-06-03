@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FAQ Chatbot</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ["DM Sans", "sans-serif"] },
+          keyframes: {
+            fadeUp:  { from: { opacity: 0, transform: "translateY(10px)" }, to: { opacity: 1, transform: "translateY(0)" } },
+            scaleIn: { from: { opacity: 0, transform: "scale(0.92)" },      to: { opacity: 1, transform: "scale(1)" } },
+            blink:   { "0%,80%,100%": { transform: "translateY(0)" },        "40%": { transform: "translateY(-5px)" } },
+            pulse2:  { "0%,100%": { opacity: 1 },                            "50%": { opacity: 0.4 } },
+          },
+          animation: {
+            fadeUp:  "fadeUp 0.25s ease both",
+            scaleIn: "scaleIn 0.3s cubic-bezier(0.34,1.56,0.64,1) both",
+            blink:   "blink 1.2s infinite",
+            pulse2:  "pulse2 2s infinite",
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+    .dot-1 { animation-delay: 0ms; }
+    .dot-2 { animation-delay: 150ms; }
+    .dot-3 { animation-delay: 300ms; }
+    body {
+      background-color: #f0f4ff;
+      background-image: radial-gradient(#c7d2fe 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    /* Source badge colours */
+    .badge-faq    { background:#dcfce7; color:#15803d; }
+    .badge-claude { background:#ede9fe; color:#7c3aed; }
+  </style>
+</head>
+
+<body class="min-h-screen font-sans">
+
+  <!-- ── Landing ── -->
+  <div class="flex flex-col items-center justify-center min-h-screen px-4 pb-28">
+    <div class="text-center animate-fadeUp">
+      <div class="inline-flex items-center gap-2 bg-indigo-100 text-indigo-700 text-xs font-medium px-3 py-1.5 rounded-full mb-5">
+        <span class="w-2 h-2 bg-indigo-500 rounded-full animate-pulse2 inline-block"></span>
+        Semantic NLP + Claude AI · Conversational Memory
+      </div>
+      <h1 class="text-4xl font-semibold text-slate-800 mb-3 tracking-tight">FAQ Assistant</h1>
+      <p class="text-slate-500 text-base max-w-sm mx-auto leading-relaxed">
+        Ask questions, ask follow-ups, ask clarifications.<br/>
+        The bot remembers your entire conversation.
+      </p>
+      <div class="flex flex-wrap justify-center gap-2 mt-8">
+        <span class="bg-white border border-slate-200 text-slate-600 text-xs px-3 py-1.5 rounded-full shadow-sm">🔍 Semantic FAQ Search</span>
+        <span class="bg-white border border-slate-200 text-slate-600 text-xs px-3 py-1.5 rounded-full shadow-sm">🤖 Claude AI Fallback</span>
+        <span class="bg-white border border-slate-200 text-slate-600 text-xs px-3 py-1.5 rounded-full shadow-sm">💬 Conversation Memory</span>
+        <span class="bg-white border border-slate-200 text-slate-600 text-xs px-3 py-1.5 rounded-full shadow-sm">⚡ FastAPI Backend</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════ CHAT WIDGET ════════════ -->
+  <div id="chat-panel"
+    class="fixed z-50 transition-all duration-300 ease-in-out
+           inset-0 md:inset-auto md:bottom-24 md:right-6
+           md:w-[400px] md:h-[600px]
+           opacity-0 scale-95 pointer-events-none"
+    aria-hidden="true">
+
+    <div class="w-full h-full md:rounded-2xl shadow-2xl bg-slate-50 flex flex-col overflow-hidden border border-slate-200">
+
+      <!-- Header -->
+      <div class="bg-indigo-600 px-4 py-3.5 flex items-center justify-between flex-shrink-0">
+        <div class="flex items-center gap-3">
+          <div class="relative">
+            <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
+              <i data-lucide="bot" class="w-5 h-5 text-white"></i>
+            </div>
+            <span class="absolute bottom-0 right-0 w-3 h-3 bg-emerald-400 border-2 border-indigo-600 rounded-full"></span>
+          </div>
+          <div>
+            <p class="text-white font-semibold text-sm">FAQ Assistant</p>
+            <div class="flex items-center gap-1.5 mt-0.5">
+              <span class="w-1.5 h-1.5 bg-emerald-400 rounded-full inline-block"></span>
+              <span class="text-indigo-200 text-[11px]">Online · Remembers your conversation</span>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <!-- Clear chat button -->
+          <button onclick="clearChat()" title="Clear conversation"
+            class="w-8 h-8 rounded-full hover:bg-white/20 flex items-center justify-center transition-colors">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-white/80"></i>
+          </button>
+          <button onclick="toggleChat()" aria-label="Close chat"
+            class="w-8 h-8 rounded-full hover:bg-white/20 flex items-center justify-center transition-colors">
+            <i data-lucide="x" class="w-4 h-4 text-white"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Chat Body -->
+      <div id="chat-body" class="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 pb-2 flex flex-col">
+
+        <!-- Welcome -->
+        <div id="welcome-block" class="flex items-end gap-2 mb-3 animate-fadeUp">
+          <div class="w-7 h-7 rounded-full bg-indigo-100 flex items-center justify-center flex-shrink-0">
+            <i data-lucide="bot" class="w-3.5 h-3.5 text-indigo-600"></i>
+          </div>
+          <div class="max-w-[78%]">
+            <div class="bg-white border border-slate-100 shadow-sm rounded-2xl rounded-bl-sm px-4 py-2.5 text-sm text-slate-700 leading-relaxed">
+              👋 Hello! I'm your FAQ assistant. I remember our full conversation, so feel free to ask follow-up questions or jump to a new topic anytime!
+            </div>
+            <span class="text-[10px] text-slate-400 mt-1 block px-1" id="welcome-time"></span>
+          </div>
+        </div>
+
+        <!-- Quick chips -->
+        <div id="chips" class="flex flex-wrap gap-2 mb-4 pl-9">
+          <button onclick="sendQuick('What is your return policy?')"
+            class="text-xs px-3 py-1.5 rounded-full border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors font-medium">
+            Return policy?
+          </button>
+          <button onclick="sendQuick('How do I track my order?')"
+            class="text-xs px-3 py-1.5 rounded-full border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors font-medium">
+            Track my order
+          </button>
+          <button onclick="sendQuick('What payment methods do you accept?')"
+            class="text-xs px-3 py-1.5 rounded-full border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors font-medium">
+            Payment methods
+          </button>
+          <button onclick="sendQuick('How can I contact support?')"
+            class="text-xs px-3 py-1.5 rounded-full border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors font-medium">
+            Contact support
+          </button>
+        </div>
+
+        <div id="msg-list"></div>
+
+        <!-- Typing indicator -->
+        <div id="typing-indicator" class="hidden items-end gap-2 mb-3">
+          <div class="w-7 h-7 rounded-full bg-indigo-100 flex items-center justify-center flex-shrink-0">
+            <i data-lucide="bot" class="w-3.5 h-3.5 text-indigo-600"></i>
+          </div>
+          <div class="bg-white border border-slate-100 shadow-sm rounded-2xl rounded-bl-sm px-4 py-3 flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-blink dot-1 inline-block"></span>
+            <span class="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-blink dot-2 inline-block"></span>
+            <span class="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-blink dot-3 inline-block"></span>
+          </div>
+        </div>
+
+        <div id="scroll-anchor"></div>
+      </div>
+
+      <!-- Input Bar -->
+      <div class="px-3 py-3 bg-white border-t border-slate-100 flex-shrink-0">
+        <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2
+                    focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-100 transition-all">
+          <input
+            id="user-input"
+            type="text"
+            placeholder="Ask a question or follow up…"
+            autocomplete="off"
+            class="flex-1 bg-transparent text-sm text-slate-700 placeholder-slate-400 outline-none"
+            onkeydown="handleKey(event)"
+            oninput="updateSendBtn()"
+          />
+          <button id="send-btn" onclick="sendMessage()" disabled
+            aria-label="Send"
+            class="w-8 h-8 rounded-lg bg-indigo-300 flex items-center justify-center transition-colors flex-shrink-0 cursor-not-allowed">
+            <i data-lucide="send" class="w-3.5 h-3.5 text-white"></i>
+          </button>
+        </div>
+        <!-- Conversation counter -->
+        <div class="flex items-center justify-between mt-1.5 px-1">
+          <p class="text-[10px] text-slate-400">Powered by NLP + Claude AI · No data stored</p>
+          <p class="text-[10px] text-slate-400"><span id="msg-count">0</span> messages in session</p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- FAB -->
+  <button id="fab" onclick="toggleChat()" aria-label="Open chat"
+    class="fixed z-50 bottom-6 right-6 w-14 h-14 rounded-full
+           bg-indigo-600 hover:bg-indigo-700 shadow-lg
+           flex items-center justify-center transition-all duration-300">
+    <i data-lucide="message-square" class="w-6 h-6 text-white" id="fab-icon-open"></i>
+    <i data-lucide="x"             class="w-6 h-6 text-white hidden" id="fab-icon-close"></i>
+    <span id="fab-dot" class="absolute top-1 right-1 w-3 h-3 bg-emerald-400 rounded-full border-2 border-white animate-pulse2"></span>
+  </button>
+
+  <!-- ════════════ JAVASCRIPT ════════════ -->
+  <script>
+    lucide.createIcons();
+    document.getElementById("welcome-time").textContent = nowTime();
+
+    let isOpen       = false;
+    let chipsHidden  = false;
+
+    // ── Conversation history array sent to backend on every request ──
+    // Each entry: { role: "user" | "bot", text: "..." }
+    let conversationHistory = [];
+
+    function nowTime() {
+      return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function scrollBottom() {
+      document.getElementById("scroll-anchor").scrollIntoView({ behavior: "smooth" });
+    }
+
+    function hideChips() {
+      if (!chipsHidden) {
+        document.getElementById("chips").style.display = "none";
+        chipsHidden = true;
+      }
+    }
+
+    function updateMsgCount() {
+      document.getElementById("msg-count").textContent = conversationHistory.length;
+    }
+
+    // ── Toggle chat ──
+    function toggleChat() {
+      isOpen = !isOpen;
+      const panel     = document.getElementById("chat-panel");
+      const iconOpen  = document.getElementById("fab-icon-open");
+      const iconClose = document.getElementById("fab-icon-close");
+      const dot       = document.getElementById("fab-dot");
+
+      if (isOpen) {
+        panel.classList.remove("opacity-0", "scale-95", "pointer-events-none");
+        panel.classList.add("opacity-100", "scale-100");
+        panel.setAttribute("aria-hidden", "false");
+        iconOpen.classList.add("hidden");
+        iconClose.classList.remove("hidden");
+        dot.classList.add("hidden");
+        setTimeout(() => { document.getElementById("user-input").focus(); scrollBottom(); }, 150);
+      } else {
+        panel.classList.add("opacity-0", "scale-95", "pointer-events-none");
+        panel.classList.remove("opacity-100", "scale-100");
+        panel.setAttribute("aria-hidden", "true");
+        iconOpen.classList.remove("hidden");
+        iconClose.classList.add("hidden");
+      }
+    }
+
+    // ── Clear / reset conversation ──
+    function clearChat() {
+      conversationHistory = [];
+      document.getElementById("msg-list").innerHTML = "";
+      document.getElementById("chips").style.display = "flex";
+      chipsHidden = false;
+      updateMsgCount();
+    }
+
+    // ── Source badge ──
+    function sourceBadge(source) {
+      if (source === "faq")    return `<span class="badge-faq    text-[9px] font-medium px-1.5 py-0.5 rounded-full ml-1">FAQ</span>`;
+      if (source === "claude") return `<span class="badge-claude text-[9px] font-medium px-1.5 py-0.5 rounded-full ml-1">AI</span>`;
+      return "";
+    }
+
+    // ── Append a message bubble ──
+    function appendMessage(role, text, source) {
+      const list  = document.getElementById("msg-list");
+      const isBot = role === "bot";
+      const time  = nowTime();
+
+      const row = document.createElement("div");
+      row.className = `flex items-end gap-2 mb-3 animate-fadeUp ${isBot ? "" : "flex-row-reverse"}`;
+
+      const avatarBg    = isBot ? "bg-indigo-100" : "bg-slate-700";
+      const avatarIcon  = isBot ? "bot" : "user";
+      const avatarColor = isBot ? "text-indigo-600" : "text-white";
+      const bubbleStyle = isBot
+        ? "bg-white border border-slate-100 shadow-sm rounded-2xl rounded-bl-sm text-slate-700"
+        : "bg-indigo-600 rounded-2xl rounded-br-sm text-white";
+
+      const badge = (isBot && source) ? sourceBadge(source) : "";
+
+      row.innerHTML = `
+        <div class="w-7 h-7 rounded-full ${avatarBg} flex items-center justify-center flex-shrink-0">
+          <i data-lucide="${avatarIcon}" class="w-3.5 h-3.5 ${avatarColor}"></i>
+        </div>
+        <div class="max-w-[78%] flex flex-col ${isBot ? "" : "items-end"}">
+          <div class="px-4 py-2.5 text-sm leading-relaxed ${bubbleStyle}">${text}</div>
+          <span class="text-[10px] text-slate-400 mt-1 px-1 flex items-center gap-1">
+            ${time}${badge}
+          </span>
+        </div>
+      `;
+
+      list.appendChild(row);
+      lucide.createIcons();
+      scrollBottom();
+    }
+
+    // ── Typing indicator ──
+    function showTyping() {
+      const el = document.getElementById("typing-indicator");
+      el.classList.remove("hidden"); el.classList.add("flex");
+      scrollBottom();
+    }
+    function hideTyping() {
+      const el = document.getElementById("typing-indicator");
+      el.classList.add("hidden"); el.classList.remove("flex");
+    }
+
+    // ── Send button state ──
+    function updateSendBtn() {
+      const val = document.getElementById("user-input").value.trim();
+      const btn = document.getElementById("send-btn");
+      if (val.length > 0) {
+        btn.disabled = false;
+        btn.classList.replace("bg-indigo-300", "bg-indigo-600");
+        btn.classList.remove("cursor-not-allowed");
+        btn.classList.add("hover:bg-indigo-700", "cursor-pointer");
+      } else {
+        btn.disabled = true;
+        btn.classList.replace("bg-indigo-600", "bg-indigo-300");
+        btn.classList.remove("hover:bg-indigo-700", "cursor-pointer");
+        btn.classList.add("cursor-not-allowed");
+      }
+    }
+
+    function handleKey(e) {
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+    }
+
+    function sendQuick(question) {
+      hideChips();
+      processUserInput(question);
+    }
+
+    function sendMessage() {
+      const input = document.getElementById("user-input");
+      const text  = input.value.trim();
+      if (!text) return;
+      hideChips();
+      input.value = "";
+      updateSendBtn();
+      processUserInput(text);
+    }
+
+    // ── Core: process input, update history, call backend ──
+    async function processUserInput(text) {
+      // Show user bubble immediately
+      appendMessage("user", text);
+
+      // Add to history BEFORE sending (so backend sees full context)
+      conversationHistory.push({ role: "user", text });
+      updateMsgCount();
+
+      showTyping();
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: text,
+            history: conversationHistory.slice(0, -1), // history BEFORE this msg
+          }),
+        });
+        const data = await res.json();
+        hideTyping();
+
+        const answer = data.answer || "Sorry, something went wrong.";
+        appendMessage("bot", answer, data.source);
+
+        // Add bot reply to history
+        conversationHistory.push({ role: "bot", text: answer });
+        updateMsgCount();
+
+      } catch (err) {
+        hideTyping();
+        const errMsg = "Could not reach the server. Make sure the backend is running on port 8000.";
+        appendMessage("bot", errMsg, null);
+        conversationHistory.push({ role: "bot", text: errMsg });
+        updateMsgCount();
+      }
+    }
+  </script>
+
+</body>
+</html>
